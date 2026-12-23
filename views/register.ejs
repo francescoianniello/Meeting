@@ -1,0 +1,65 @@
+<%- include('partials/head') %>
+<%
+  const groups = [['person', 'I tuoi dati'], ['ecm', 'Dati per i crediti ECM'], ['invoice', 'Dati per la fattura (facoltativi)']]
+    .map(([id, name]) => [name, fields.filter((f) => f.group === id)]).filter(([, list]) => list.length);
+%>
+<section class="container register">
+  <h1>Iscrizione</h1>
+  <p class="next-title"><a href="/convegni/<%= event.slug %>"><%= event.title %></a></p>
+  <p class="next-meta"><%= formatDates(event) %><% if (event.time) { %>, ore <%= event.time %><% } %><% if (event.place) { %><br><%= event.place %><% } %></p>
+
+  <% if (done) { %>
+  <div class="notice good" role="status">
+    <p><strong>Iscrizione ricevuta.</strong><% if (emailSent) { %> Riceverai una email di conferma.<% } %></p>
+    <% if (fields.some((f) => f.group === 'invoice')) { %><p class="payment">Se hai scelto una quota a pagamento: <%= event.payment_info || 'ti contatteremo con le istruzioni.' %></p><% } %>
+  </div>
+  <% } else if (status !== 'open') { %>
+  <p class="notice"><%= status === 'full' ? 'I posti sono esauriti.' : 'Le iscrizioni sono chiuse.' %> Per informazioni <a href="/contatti?evento=<%= event.slug %>">scrivici</a>.</p>
+  <% } else { %>
+  <form class="form" method="post" action="/convegni/<%= event.slug %>/iscrizione">
+    <%- include('partials/errors') %>
+    <% if (fares.length) { %>
+    <fieldset>
+      <legend>Tariffa</legend>
+      <% fares.forEach((f) => { %>
+      <label class="check"><input type="radio" name="fare" value="<%= f %>" required<% if (values.fare_label === f || fares.length === 1) { %> checked<% } %>> <%= f %></label>
+      <% }) %>
+    </fieldset>
+    <% } %>
+    <% groups.forEach(([name, list]) => { %>
+    <fieldset>
+      <legend><%= name %></legend>
+      <div class="fields">
+        <% list.forEach((f) => { %>
+        <label><span><%= f.label %><% if (!f.required && f.group !== 'invoice') { %> (facoltativo)<% } %></span>
+          <input name="<%= f.name %>" type="<%= f.type || 'text' %>" maxlength="200" value="<%= values[f.name] %>"<% if (f.required) { %> required<% } %><% if (f.autocomplete) { %> autocomplete="<%= f.autocomplete %>"<% } %>>
+          <% if (f.help) { %><small><%= f.help %></small><% } %></label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <% }) %>
+    <% if (event.credits) { %>
+    <fieldset>
+      <legend>Dichiarazioni</legend>
+      <p>Riguardo al reclutamento da parte di imprese commerciali che operano in ambito sanitario, dichiaro:</p>
+      <label class="check"><input type="radio" name="recruited" value="N" required<% if (values.recruited === 'N') { %> checked<% } %>> di non essere stato reclutato da alcuna azienda</label>
+      <label class="check"><input type="radio" name="recruited" value="Y" required<% if (values.recruited === 'Y') { %> checked<% } %>> di essere stato reclutato da un'azienda</label>
+      <label class="company"><span>Nome dell'azienda, se sei stato reclutato</span> <input name="recruited_company" maxlength="200" value="<%= values.recruited_company %>"></label>
+      <label class="check"><input type="checkbox" name="formative_duty" value="1" required<% if (values.formative_duty) { %> checked<% } %>> Dichiaro di non aver assolto a più di un terzo del mio obbligo formativo mediante reclutamento</label>
+      <details>
+        <summary>Che cosa significa "reclutato"</summary>
+        <p>Si considera reclutato il professionista sanitario che, per la partecipazione ad eventi formativi, beneficia di vantaggi economici e non economici, diretti ed indiretti, da parte di imprese commerciali operanti in ambito sanitario (Accordo Stato Regioni del 02/02/2017, art. 80 comma 1). Un professionista sanitario non può assolvere a più di un terzo del proprio obbligo formativo mediante reclutamento (art. 80 comma 2).</p>
+      </details>
+    </fieldset>
+    <% } %>
+    <fieldset>
+      <legend>Privacy</legend>
+      <label class="check"><input type="checkbox" name="privacy" value="1" required<% if (values.privacy) { %> checked<% } %>> <span>Autorizzo il trattamento dei dati personali secondo quanto espresso nella <a href="<%= site.privacy %>">privacy policy</a></span></label>
+      <label class="check"><input type="checkbox" name="marketing" value="1"<% if (values.marketing) { %> checked<% } %>> <span>Acconsento al trattamento dei miei dati per finalità di marketing da parte di <%= site.name %> (facoltativo)</span></label>
+    </fieldset>
+    <div class="trap" aria-hidden="true"><label>Sito web <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <button class="btn">Invia l'iscrizione</button>
+  </form>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

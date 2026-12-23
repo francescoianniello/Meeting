@@ -13,7 +13,7 @@
     </dl>
     <% if (upcoming || event.program) { %>
     <div class="actions">
-      <% if (upcoming && event.registration_url) { %><a class="btn" href="<%= event.registration_url %>">Iscriviti</a><% } %>
+      <%- include('partials/register-button', { event }) %>
       <% if (event.program) { %><a class="btn btn-line" href="/media/<%= event.program %>.pdf">Scarica il programma (PDF)</a><% } %>
       <% if (upcoming) { %><a class="btn btn-line" href="/contatti?evento=<%= event.slug %>">Chiedi informazioni</a><% } %>
     </div>

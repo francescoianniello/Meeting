@@ -92,7 +92,7 @@ export function list({ site, events }) {
         h(Heading, { level: 1 }, 'Convegni'),
         h(Text, { color: 'secondary' }, `${events.length} in archivio${drafts ? `, di cui ${drafts} in bozza` : ''}`)),
       h(Button, { label: 'Aggiungi convegno', href: '/admin/convegni/nuovo', variant: 'primary' })),
-    h(Table, {
+    h('div', { className: 'admin-events' }, h(Table, {
       data: events,
       idKey: 'id',
       hasHover: true,
@@ -102,6 +102,10 @@ export function list({ site, events }) {
           renderCell: (e) => e.cover && h('img', { className: 'admin-thumb', src: `/media/${e.cover}-s.webp`, alt: '', loading: 'lazy' }),
         },
         { key: 'title', header: 'Titolo', renderCell: (e) => h(Link, { href: `/admin/convegni/${e.id}`, hasUnderline: true }, e.title) },
+        {
+          key: 'registrations', header: 'Iscritti', width: { type: 'pixel', value: 90 },
+          renderCell: (e) => (e.registrations || e.registration_open) ? h(Link, { href: `/admin/convegni/${e.id}/iscritti`, hasUnderline: true, label: `Iscritti a ${e.title}: ${e.registrations}` }, String(e.registrations)) : null,
+        },
         { key: 'start_date', header: 'Data', width: { type: 'pixel', value: 180 }, renderCell: (e) => formatDates(e) },
         {
           key: 'published', header: 'Sul sito', width: { type: 'pixel', value: 110 },
@@ -109,10 +113,10 @@ export function list({ site, events }) {
         },
       ],
       emptyState: h(EmptyState, { title: "Non c'è ancora nessun convegno", description: 'Aggiungi il primo con il pulsante in alto.' }),
-    }));
+    })));
 }
 
-export function form({ site, id, event, errors, photos, maxFiles, maxMb }) {
+export function form({ site, id, event, errors, photos, registrations = 0, maxFiles, maxMb }) {
   const title = id ? 'Modifica convegno' : 'Nuovo convegno';
   const images = 'image/jpeg,image/png,image/webp';
   return page({ title, site, width: 760 },
@@ -132,9 +136,17 @@ export function form({ site, id, event, errors, photos, maxFiles, maxMb }) {
           textField('Crediti ECM (facoltativo)', 'credits', event),
           textField('Codice ECM (facoltativo)', 'ecm_code', event)),
         h(TextArea, { label: 'Descrizione (facoltativa)', htmlName: 'description', rows: 12, value: event.description ?? '' }),
-        textField('Link per iscriversi (facoltativo)', 'registration_url', event, {
-          type: 'url', placeholder: 'https://', description: 'Il pulsante "Iscriviti" compare solo finché il convegno non è passato.',
+        h(Heading, { level: 2 }, 'Iscrizioni'),
+        h(CheckboxInput, { label: 'Raccogli le iscrizioni sul sito', description: event.credits ? undefined : 'Se indichi i crediti ECM, il modulo chiede anche i dati e le dichiarazioni ECM.', htmlName: 'registration_open', value: Boolean(event.registration_open) }),
+        h('div', { className: 'admin-pair' },
+          nativeField('Ultimo giorno per iscriversi (facoltativo)', { name: 'registration_deadline', type: 'date', defaultValue: event.registration_deadline ?? '' }, 'Se è vuoto, si chiude il giorno di inizio.'),
+          nativeField('Posti disponibili (facoltativo)', { name: 'capacity', type: 'number', min: 1, defaultValue: event.capacity ?? '' }, 'Se è vuoto, nessun limite.')),
+        h(TextArea, { label: 'Tariffe (facoltative)', htmlName: 'fares', rows: 3, value: event.fares ?? '', placeholder: 'Quota intera: 549,00', description: 'Una per riga: nome, due punti, importo in euro. Per una quota gratuita scrivi 0.' }),
+        h(TextArea, { label: 'Istruzioni per il pagamento (facoltative)', htmlName: 'payment_info', rows: 3, value: event.payment_info ?? '', description: 'Per esempio IBAN e causale. Chi si iscrive con una quota a pagamento le riceve dopo l\'iscrizione.' }),
+        textField('Link esterno per iscriversi (facoltativo)', 'registration_url', event, {
+          type: 'url', placeholder: 'https://', description: 'Se le iscrizioni si raccolgono su un altro sito. Sostituisce il modulo interno.',
         }),
+        h(Heading, { level: 2 }, 'Immagini e programma'),
         event.cover && h('img', { className: 'admin-cover', src: `/media/${event.cover}-s.webp`, alt: 'Copertina attuale' }),
         nativeField(event.cover ? 'Sostituisci copertina' : 'Copertina', { name: 'cover', type: 'file', accept: images }, 'La locandina o una foto. JPG, PNG o WebP.'),
         nativeField(event.program ? 'Sostituisci programma' : 'Programma (facoltativo)', { name: 'program', type: 'file', accept: 'application/pdf' }, 'Un file PDF.'),
@@ -156,6 +168,33 @@ export function form({ site, id, event, errors, photos, maxFiles, maxMb }) {
         h('summary', null, 'Elimina convegno'),
         h('form', { method: 'post', action: `/admin/convegni/${id}/elimina` },
           h(VStack, { gap: 3, paddingBlock: 3, hAlign: 'start' },
-            h(Text, null, 'Verranno eliminati anche la copertina, il programma e tutte le foto. Non si può annullare.'),
+            h(Text, null, `Verranno eliminati anche la copertina, il programma, tutte le foto${registrations ? ` e i dati di ${registrations} ${registrations === 1 ? 'iscritto' : 'iscritti'}` : ''}. Non si può annullare.`),
             h(Button, { label: 'Elimina definitivamente', type: 'submit', variant: 'destructive' }))))));
+}
+
+export function registrations({ site, event, people }) {
+  return page({ title: 'Iscritti', site },
+    h(HStack, { hAlign: 'between', vAlign: 'center', gap: 4, wrap: 'wrap' },
+      h(VStack, { gap: 1 },
+        h(Heading, { level: 1 }, 'Iscritti'),
+        h(Link, { href: `/admin/convegni/${event.id}`, hasUnderline: true }, event.title),
+        h(Text, { color: 'secondary' }, `${formatDates(event)}, ${people.length}${event.capacity ? ` su ${event.capacity} posti` : people.length === 1 ? ' iscritto' : ' iscritti'}`)),
+      people.length > 0 && h(Button, { label: 'Scarica per Excel (CSV)', href: `/admin/convegni/${event.id}/iscritti.csv`, variant: 'primary' })),
+    h('div', { className: 'admin-people' }, h(Table, {
+      data: people,
+      idKey: 'id',
+      columns: [
+        { key: 'last_name', header: 'Nome', renderCell: (p) => `${p.last_name} ${p.first_name}` },
+        { key: 'email', header: 'Contatti', renderCell: (p) => h(VStack, { gap: 0 }, h(Link, { href: `mailto:${p.email}` }, p.email), h(Text, { color: 'secondary' }, p.mobile)) },
+        { key: 'fare_label', header: 'Tariffa', renderCell: (p) => p.fare_label ?? '' },
+        {
+          key: 'id', header: 'Elimina', width: { type: 'pixel', value: 130 },
+          renderCell: (p) => h('details', null,
+            h('summary', { 'aria-label': `Elimina ${p.first_name} ${p.last_name}` }, 'Elimina'),
+            h('form', { method: 'post', action: `/admin/convegni/${event.id}/iscritti/${p.id}/elimina` },
+              h(Button, { label: 'Conferma', type: 'submit', variant: 'destructive', size: 'sm' }))),
+        },
+      ],
+      emptyState: h(EmptyState, { title: 'Ancora nessun iscritto', description: 'Le iscrizioni ricevute dal sito compariranno qui.' }),
+    })));
 }

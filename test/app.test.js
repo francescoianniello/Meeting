@@ -8,6 +8,7 @@ import { createApp } from '../src/app.js';
 import { formatDates } from '../src/dates.js';
 import { tidyTitle, tidyPlace } from '../scripts/titles.js';
 import { loadConfig } from '../src/config.js';
+import { parseFares, toCsv } from '../src/registrations.js';
 
 let base, server, ctx, dir, cookie;
 const sent = [];
@@ -149,6 +150,68 @@ test('programma PDF, iscrizioni e ricerca', async () => {
   for (const e of [next, past]) await post(`/admin/convegni/${e.id}/elimina`, '');
 });
 
+test('tariffe ed esportazione per Excel', () => {
+  assert.deepEqual(parseFares('Intera: 1.549,5\n\nCorso: base: 0 €\n'), [{ label: 'Intera', cents: 154950 }, { label: 'Corso: base', cents: 0 }]);
+  for (const bad of ['Intera', 'Intera: gratis', 'Intera: 12.5', ': 10']) assert.throws(() => parseFares(bad));
+  const csv = toCsv([{ created_at: '2026-01-01T10:00:00Z', first_name: '=1+1', last_name: 'D"Amico', mobile: '+39 333 1234567' }]);
+  assert.match(csv, /"'=1\+1";"D""Amico"/);
+  assert.match(csv, /;"\+39 333 1234567";/);
+});
+
+test('iscrizioni a un evento', async () => {
+  await post('/admin/convegni/nuovo', await form({
+    published: '1', start_date: '2999-01-01', credits: '9', registration_open: 'on', capacity: '2',
+    fares: 'Intera: 549,00\nSoci: 0', payment_info: 'IBAN di prova',
+  }));
+  const [{ id, slug }] = ctx.db.allEvents();
+  const url = `/convegni/${slug}/iscrizione`;
+  const person = {
+    fare: 'Intera: 549,00 €', first_name: 'Anna', last_name: 'Rossi', email: 'anna@example.com', mobile: '333 1234567', tax_code: 'rssnna80a41h501x',
+    date_of_birth: '1980-01-01', place_of_birth: 'Roma', qualification: 'Medico', specialization: 'nessuna', institution: 'ASL',
+    address: 'Via Roma 1', zip_code: '81024', recruited: 'N', formative_duty: '1', privacy: '1',
+  };
+  const send = (o) => post(url, new URLSearchParams({ ...person, ...o }), { cookie: '' });
+  assert.match(await (await get(`/convegni/${slug}`)).text(), new RegExp(`href="${url}"`));
+  assert.match(await (await get(url)).text(), /Intera: 549,00 €/);
+
+  for (const bad of [{ fare: 'Intera: 1,00 €' }, { privacy: '' }, { formative_duty: '' }, { recruited: 'Y' }, { tax_code: 'ABC' }, { email: 'no' }, { date_of_birth: '2999-01-01' }, { zip_code: '' }]) {
+    assert.equal((await send(bad)).status, 400, JSON.stringify(bad));
+  }
+  await send({ website: 'spam' });
+  assert.equal(ctx.db.countRegistrations(id), 0);
+
+  sent.length = 0;
+  assert.equal((await send({})).headers.get('location'), `${url}?inviata`);
+  assert.deepEqual(sent.map((m) => m.to), ['anna@example.com', 'info@example.com']);
+  assert.match(sent[0].text, /IBAN di prova/);
+  assert.doesNotMatch(sent[1].text, /RSSNNA/);
+  assert.equal((await send({ email: 'ANNA@example.com' })).status, 409);
+
+  // Un guasto della posta non fa perdere l'iscrizione. Due richieste insieme non superano i posti.
+  mailFails = true;
+  const race = await Promise.all([send({ first_name: 'Luca' }), send({ first_name: 'Sara' })]);
+  mailFails = false;
+  assert.deepEqual(race.map((r) => r.status).sort(), [303, 409]);
+  assert.equal(ctx.db.countRegistrations(id), 2);
+  assert.match(await (await get(url)).text(), /posti sono esauriti/);
+
+  assert.equal((await get(`/admin/convegni/${id}/iscritti.csv`)).headers.get('location'), '/admin/login');
+  const csv = await get(`/admin/convegni/${id}/iscritti.csv`, { cookie });
+  assert.match(csv.headers.get('content-disposition'), /iscritti-.*\.csv/);
+  assert.match(await csv.text(), /RSSNNA80A41H501X/);
+  assert.match(await (await get(`/admin/convegni/${id}/iscritti`, { cookie })).text(), /Rossi Anna/);
+  await post(`/admin/convegni/${id}/iscritti/${ctx.db.registrations(id)[0].id}/elimina`, '');
+  assert.equal(ctx.db.countRegistrations(id), 1);
+
+  ctx.db.save(id, { ...ctx.db.byId(id), registration_deadline: '2020-01-01' });
+  assert.match(await (await get(url)).text(), /iscrizioni sono chiuse/);
+  assert.equal((await send({ first_name: 'Ugo' })).status, 409);
+  ctx.db.save(id, { ...ctx.db.byId(id), registration_open: 0 });
+  assert.equal((await get(url)).status, 404);
+  await post(`/admin/convegni/${id}/elimina`, '');
+  assert.equal(ctx.db.countRegistrations(id), 0);
+});
+
 test('i vecchi indirizzi portano alle pagine nuove', async () => {
   const id = ctx.db.save(null, { title: 'Vecchio', start_date: '2024-01-01', published: 1 }, { legacyId: 189 });
   const to = async (url) => {
@@ -165,6 +228,7 @@ test('i vecchi indirizzi portano alle pagine nuove', async () => {
 });
 
 test('modulo contatti', async () => {
+  sent.length = 0;
   const send = (o) => post('/contatti', new URLSearchParams({ name: 'Anna', email: 'anna@example.com', message: 'Ciao', ...o }));
   assert.equal((await send({})).headers.get('location'), '/contatti?inviato');
   assert.equal(sent.length, 1);

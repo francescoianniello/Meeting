@@ -24,7 +24,15 @@ Il sito è su http://localhost:3000, l'area riservata su http://localhost:3000/a
 
 I vecchi indirizzi (`/eventi/...-189.html`, `/chi-siamo.html`...) rimandano alle pagine nuove.
 
-**Iscrizioni:** il nuovo sito non raccoglie iscrizioni agli eventi. Il pulsante "Iscriviti" apre il link indicato nella scheda del convegno; per gli eventi futuri importati è ancora la pagina del vecchio sito, da sostituire prima di spegnerlo.
+Per gli eventi futuri l'importazione apre le iscrizioni sul nuovo sito, con le stesse tariffe. **Gli iscritti già raccolti dal vecchio sito non vengono copiati.**
+
+## Iscrizioni agli eventi
+
+Si attivano nella scheda del convegno, con tariffe, posti, ultimo giorno e istruzioni per il pagamento. Se sono indicati i crediti ECM, il modulo chiede anche i dati e le dichiarazioni ECM. Gli iscritti si vedono dalla colonna "Iscritti" dell'area riservata e si scaricano in un file CSV per Excel.
+
+- Il pagamento non avviene sul sito: chi sceglie una quota riceve le istruzioni scritte nella scheda.
+- Senza i valori `SMTP_*` le iscrizioni vengono salvate, ma non parte nessuna email.
+- `DATA_DIR` contiene dati personali: proteggi i backup ed elimina gli iscritti quando non servono più.
 
 ## Contatti via email
 
@@ -39,6 +47,7 @@ Serve un hosting che esegua Node.js con un **disco persistente**: database, imma
 - `src/site.js` recapiti, servizi, storia, clienti
 - `src/app.js` pagine pubbliche, salvataggi, redirect
 - `src/admin.js` pagine dell'area riservata
+- `src/registrations.js` modulo di iscrizione, tariffe, file CSV
 - `src/db.js`, `src/media.js`, `src/auth.js` database, file caricati, accesso
 - `views/`, `public/` pagine pubbliche e stile
 

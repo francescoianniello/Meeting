@@ -25,7 +25,7 @@
     <p class="next-title"><%= e.title %></p>
     <p class="next-meta"><% if (e.place) { %><%= e.place %><% } %><% if (e.time) { %>, ore <%= e.time %><% } %><% if (e.credits) { %><br><%= e.credits %> crediti ECM<% } %></p>
     <div class="actions">
-      <% if (e.registration_url) { %><a class="btn" href="<%= e.registration_url %>">Iscriviti</a><% } %>
+      <%- include('partials/register-button', { event: e }) %>
       <a class="btn btn-line" href="/convegni/<%= e.slug %>">Dettagli dell'evento</a>
     </div>
   </div>

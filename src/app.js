@@ -11,6 +11,7 @@ import { createAuth, sameOriginOnly } from './auth.js';
 import { formatDates, today } from './dates.js';
 import { company, services, history, clients, oldPages } from './site.js';
 import * as adminPages from './admin.js';
+import { fieldsFor, formatFare, parseFares, readRegistration, registrationStatus, toCsv } from './registrations.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_FILES = 20;
@@ -30,6 +31,11 @@ function readEvent(body) {
     credits: text(body.credits, 20),
     ecm_code: text(body.ecm_code, 50),
     registration_url: text(body.registration_url, 500),
+    registration_open: body.registration_open ? 1 : 0,
+    registration_deadline: text(body.registration_deadline, 10) || null,
+    capacity: text(body.capacity, 6) || null,
+    fares: text(body.fares, 2000).replace(/\r/g, ''),
+    payment_info: text(body.payment_info, 2000),
     description: text(body.description, 20000),
     published: body.published ? 1 : 0,
   };
@@ -39,6 +45,16 @@ function readEvent(body) {
   if (event.end_date && !isDate(event.end_date)) errors.push('La data di fine non è valida.');
   else if (event.end_date && event.end_date < event.start_date) errors.push('La data di fine precede quella di inizio.');
   if (event.registration_url && !/^https?:\/\//.test(event.registration_url)) errors.push('Il link per iscriversi deve iniziare con https://');
+  if (event.registration_deadline && !isDate(event.registration_deadline)) errors.push('La data di chiusura delle iscrizioni non è valida.');
+  if (event.capacity) {
+    if (/^[1-9]\d*$/.test(event.capacity)) event.capacity = Number(event.capacity);
+    else errors.push('Il numero di posti deve essere un numero intero.');
+  }
+  try {
+    parseFares(event.fares);
+  } catch (err) {
+    errors.push(err.message);
+  }
   return { event, errors };
 }
 
@@ -65,6 +81,8 @@ export function createApp(config, { mailer } = {}) {
     formatDates,
     isUpcoming: (e) => (e.end_date || e.start_date) >= today(),
   });
+
+  app.locals.registrationStatus = (event) => registrationStatus(event, db.countRegistrations(event.id));
 
   app.use(helmet({
     // "no-referrer" (predefinito) farebbe inviare Origin: null dai nostri moduli.
@@ -139,11 +157,76 @@ export function createApp(config, { mailer } = {}) {
   app.get('/chi-siamo', (req, res) => res.render('about', { title: 'Chi siamo', services, history, clients }));
 
   app.get('/convegni/:slug', (req, res, next) => {
-    const event = db.bySlug(req.params.slug);
+    const { event } = req;
     // Le bozze sono visibili in anteprima solo all'admin.
     if (!event || (!event.published && !auth.isAdmin(req))) return next();
     res.render('event', { title: event.title, event, photos: db.photos(event.id) });
   });
+
+  // Iscrizioni agli eventi
+
+  const registerPage = (res, event, extra = {}) => res.render('register', {
+    title: `Iscrizione: ${event.title}`,
+    event,
+    status: app.locals.registrationStatus(event),
+    fields: fieldsFor(event),
+    fares: parseFares(event.fares).map(formatFare),
+    emailSent: formEnabled,
+    values: {},
+    errors: [],
+    done: false,
+    ...extra,
+  });
+
+  app.param('slug', (req, res, next, slug) => {
+    req.event = db.bySlug(slug);
+    next();
+  });
+
+  app.get('/convegni/:slug/iscrizione', (req, res, next) => {
+    if (!req.event || !app.locals.registrationStatus(req.event)) return next();
+    registerPage(res, req.event, { done: 'inviata' in req.query });
+  });
+
+  app.post('/convegni/:slug/iscrizione', limiter(60), async (req, res, next) => {
+    const { event } = req;
+    const status = event && app.locals.registrationStatus(event);
+    if (!status) return next();
+    if (status !== 'open') return registerPage(res.status(409), event);
+    const done = `/convegni/${event.slug}/iscrizione?inviata`;
+    if (req.body.website) return res.redirect(303, done);
+    const { values, errors } = readRegistration(event, req.body, { isDate, isEmail });
+    if (errors.length) return registerPage(res.status(400), event, { values, errors });
+    // Tra il controllo dei posti e questo salvataggio non ci sono attese: due richieste non possono prendere lo stesso posto.
+    if (!db.register(event.id, values)) {
+      return registerPage(res.status(409), event, { values, errors: ['Risulti già iscritto a questo evento. Per modificare i dati scrivici.'] });
+    }
+    res.redirect(303, done);
+
+    if (!formEnabled) return;
+    const what = `${event.title}\n${formatDates(event)}${event.place ? `\n${event.place}` : ''}`;
+    const from = smtp?.from || config.contactEmail;
+    const paid = values.fare_cents > 0;
+    const payment = paid ? `\n\n${event.payment_info || 'Ti contatteremo con le istruzioni per il pagamento.'}` : '';
+    const results = await Promise.allSettled([
+      mailer.sendMail({
+        from,
+        to: values.email,
+        replyTo: config.contactEmail,
+        subject: `Iscrizione ricevuta: ${event.title}`,
+        text: `Abbiamo ricevuto la tua iscrizione a:\n\n${what}${values.fare_label ? `\n\n${values.fare_label}` : ''}${payment}\n\nPer modifiche o informazioni rispondi a questa email.\n\n${config.siteName}`,
+      }),
+      mailer.sendMail({
+        from,
+        to: config.contactEmail,
+        subject: `Nuova iscrizione: ${event.title}`,
+        text: `${values.first_name} ${values.last_name} si è iscritto a:\n\n${what}\n\nTutti i dati sono nell'area riservata del sito.`,
+      }),
+    ]);
+    for (const r of results) if (r.status === 'rejected') console.error('Email di iscrizione non inviata:', r.reason.message);
+  });
+
+  // Contatti
 
   const contactPage = (res, extra = {}) =>
     res.render('contact', { title: 'Contatti', formEnabled, values: {}, errors: [], sent: false, ...extra });
@@ -189,10 +272,11 @@ export function createApp(config, { mailer } = {}) {
   // --- Indirizzi del vecchio sito ---
 
   app.get(Object.keys(oldPages), (req, res) => res.redirect(301, oldPages[req.path]));
-  app.get(/^\/eventi(?:-ecm)?\/.*?-(\d+)(?:\.html|\/iscrizione\.html)$/, (req, res, next) => {
+  app.get(/^\/eventi(?:-ecm)?\/.*?-(\d+)(\.html|\/iscrizione\.html)$/, (req, res, next) => {
     const event = db.byLegacyId(Number(req.params[0]));
     if (!event) return next();
-    res.redirect(301, `/convegni/${event.slug}`);
+    const register = req.params[1].startsWith('/') && app.locals.registrationStatus(event);
+    res.redirect(register ? 302 : 301, `/convegni/${event.slug}${register ? '/iscrizione' : ''}`);
   });
 
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nSitemap: ${res.locals.url}/sitemap.xml\n`));
@@ -231,7 +315,7 @@ export function createApp(config, { mailer } = {}) {
     res.redirect(303, '/');
   });
 
-  admin.get('/', (req, res) => res.send(adminPages.list({ site: app.locals.site, events: db.allEvents() })));
+  admin.get('/', (req, res) => res.send(adminPages.list({ site: app.locals.site, events: db.allEvents().map((e) => ({ ...e, registrations: db.countRegistrations(e.id) })) })));
 
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -240,7 +324,7 @@ export function createApp(config, { mailer } = {}) {
 
   const formPage = (res, id, event, errors = []) =>
     res.send(adminPages.form({
-      site: app.locals.site, id, event, errors, photos: id ? db.photos(id) : [], maxFiles: MAX_FILES, maxMb: MAX_MB,
+      site: app.locals.site, id, event, errors, photos: id ? db.photos(id) : [], registrations: id ? db.countRegistrations(id) : 0, maxFiles: MAX_FILES, maxMb: MAX_MB,
     }));
 
   function loadEvent(req, res, next) {
@@ -317,6 +401,16 @@ export function createApp(config, { mailer } = {}) {
     db.remove(req.event.id);
     await media.remove([req.event.cover, req.event.program, ...files]);
     res.redirect(303, '/admin');
+  });
+
+  admin.get('/convegni/:id/iscritti', loadEvent, (req, res) =>
+    res.send(adminPages.registrations({ site: app.locals.site, event: req.event, people: db.registrations(req.event.id) })));
+  admin.get('/convegni/:id/iscritti.csv', loadEvent, (req, res) => {
+    res.attachment(`iscritti-${req.event.slug}.csv`).type('text/csv').send(toCsv(db.registrations(req.event.id)));
+  });
+  admin.post('/convegni/:id/iscritti/:person/elimina', loadEvent, (req, res) => {
+    db.removeRegistration(req.event.id, Number(req.params.person) || 0);
+    res.redirect(303, `/admin/convegni/${req.event.id}/iscritti`);
   });
 
   // --- Errori ---

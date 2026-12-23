@@ -2,7 +2,7 @@
 // maiuscole/minuscole normali, conservando sigle e nomi propri. Cambiano solo
 // maiuscole, accenti e apostrofi; le parole restano quelle.
 
-const KEEP = ['ASL', 'ECM', 'RSA', 'ADI', 'IBS', 'MMG', 'ROC', 'SIS', 'GISE', 'SIMCRI', 'AORN', 'PRP', 'HBSC', 'LILT', 'P.N.E.I.', 'A.I.',
+const KEEP = ['ASL', 'ECM', 'IVA', 'RSA', 'ADI', 'IBS', 'MMG', 'ROC', 'SIS', 'GISE', 'SIMCRI', 'AORN', 'PRP', 'HBSC', 'LILT', 'P.N.E.I.', 'A.I.',
   'SIUCP', 'ACN', '3D', 'ALR', 'TRANSIT', 'SSN', 'SSR', 'PNRR', 'DM77', 'WEB', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'XXII', 'SS', 'C3', 'NH'];
 const PROPER = ['Caserta', 'Campania', 'Puglia', 'Lazio', 'Matera', 'Aversa', 'Napoli', 'Nola', 'Lavoro', 'Terra', 'Carmine', 'Donisi', 'Covid',
   'Avellino', 'Benevento', 'Bologna', 'Capodrise', 'Villaricca', 'Paternò', 'Vanvitelli', 'Diocleziano', 'Leucio', 'Carlo', 'Clara', 'Chiara',

@@ -64,6 +64,15 @@ function dates(text) {
     .map(([, d, m, y]) => `${y}-${String(MONTHS.indexOf(m.toLowerCase()) + 1).padStart(2, '0')}-${d.padStart(2, '0')}`);
 }
 
+function fares(html) {
+  const options = html.match(/<select[^>]*name="fare_id"[\s\S]*?<\/select>/)?.[0] ?? '';
+  return [...options.matchAll(/<option[^>]*>([\s\S]*?)<\/option>/g)]
+    .map(([, option]) => oneLine(option).match(/^(.+?)\s*\(\s*([\d.,]+)\s*€\s*\)$/))
+    .filter(Boolean)
+    .map(([, name, amount]) => `${tidyTitle(name)}: ${amount}`)
+    .join('\n');
+}
+
 function parse(html, id) {
   const field = (name) => {
     const m = html.match(new RegExp(`<h5 class="item-head">${name}</h5>\\s*</div>\\s*<div class="footer-item-right">([\\s\\S]*?)</div>`));
@@ -123,8 +132,14 @@ async function importOne([id, url]) {
         console.warn(`${id}: senza copertina (${err.message})`);
       }
     }
-    // Per i convegni futuri le iscrizioni restano sul vecchio sito.
-    if ((event.end_date ?? event.start_date) >= today) event.registration_url = new URL(url.replace(/\.html$/, '/iscrizione.html'), SITE).href;
+    // Per i convegni futuri apre le iscrizioni sul nuovo sito, con le stesse tariffe.
+    if ((event.end_date ?? event.start_date) >= today) {
+      const signUp = await page(url.replace(/\.html$/, '/iscrizione.html'));
+      if (signUp.includes('id="register-form"')) {
+        event.registration_open = 1;
+        event.fares = fares(signUp);
+      }
+    }
     db.save(null, { ...event, cover: cover?.name, cover_width: cover?.width, cover_height: cover?.height, program: pdf?.name }, { legacyId: id });
   } catch (err) {
     await media.remove(saved);
