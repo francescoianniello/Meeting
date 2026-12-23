@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <h1>I convegni che abbiamo organizzato, anno dopo anno</h1>
+  <p>Sfoglia l'archivio e guarda le foto. Se ne hai uno da organizzare, <a href="/contatti">scrivici</a>.</p>
+</section>
+<div id="convegni" class="archive">
+  <% if (!years.length) { %><p class="empty">L'archivio dei convegni sarà presto online.</p><% } %>
+  <% years.forEach(([year, events], y) => { %>
+  <section class="year" aria-labelledby="y<%= year %>">
+    <h2 id="y<%= year %>"><%= year %></h2>
+    <div class="events">
+      <% events.forEach((e, i) => { %>
+      <a class="card" href="/convegni/<%= e.slug %>">
+        <div class="cover">
+          <% if (e.cover) { %><img src="/media/<%= e.cover %><%= i ? '-s' : '' %>.webp" alt=""<% if (y || i) { %> loading="lazy"<% } %>><% } %>
+        </div>
+        <h3><%= e.title %></h3>
+        <p><%= formatDates(e) %><% if (e.place) { %><br><%= e.place %><% } %></p>
+      </a>
+      <% }) %>
+    </div>
+  </section>
+  <% }) %>
+</div>
+<%- include('partials/foot') %>

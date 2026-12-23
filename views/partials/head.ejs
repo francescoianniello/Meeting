@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title ? `${title} | ${site.name}` : `${site.name}: convegni` %></title>
+  <% if (path.startsWith('/admin')) { %><meta name="robots" content="noindex"><% } %>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Vai al contenuto</a>
+<header class="top">
+  <a class="brand" href="/"><%= site.name %></a>
+  <nav aria-label="Principale">
+    <% if (locals.admin) { %>
+      <a href="/admin">Gestione</a>
+      <form method="post" action="/admin/logout"><button class="link">Esci</button></form>
+    <% } else { %>
+      <a href="/#convegni">Convegni</a>
+      <a href="/contatti"<% if (path === '/contatti') { %> aria-current="page"<% } %>>Contatti</a>
+    <% } %>
+  </nav>
+</header>
+<main id="main">

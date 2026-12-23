@@ -1,0 +1,46 @@
+<%- include('../partials/head') %>
+<section class="narrow">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <% if (errors.length) { %><p>Se avevi scelto delle immagini, selezionale di nuovo.</p><% } %>
+  <form class="form" method="post" enctype="multipart/form-data" action="/admin/convegni/<%= id || 'nuovo' %>">
+    <label>Titolo <input name="title" required maxlength="200" value="<%= event.title %>"></label>
+    <div class="pair">
+      <label>Data di inizio <input name="start_date" type="date" required value="<%= event.start_date %>"></label>
+      <label>Data di fine (facoltativa) <input name="end_date" type="date" value="<%= event.end_date %>"></label>
+    </div>
+    <label>Luogo (facoltativo) <input name="place" maxlength="200" value="<%= event.place %>"></label>
+    <label>Descrizione <textarea name="description" required maxlength="20000" rows="10"><%= event.description %></textarea></label>
+
+    <% if (event.cover) { %><img class="current-cover" src="/media/<%= event.cover %>-s.webp" alt="Copertina attuale"><% } %>
+    <label><%= event.cover ? 'Sostituisci copertina' : 'Copertina' %>
+      <input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
+
+    <% if (photos.length) { %>
+    <fieldset>
+      <legend>Foto caricate: seleziona quelle da eliminare</legend>
+      <div class="pick">
+        <% photos.forEach((p, i) => { %>
+        <label><input type="checkbox" name="remove_photos" value="<%= p.id %>"><img src="/media/<%= p.file %>-s.webp" alt="Foto <%= i + 1 %>"></label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <% } %>
+    <label>Aggiungi foto
+      <input name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp">
+      <small>JPG, PNG o WebP. Fino a <%= maxFiles %> foto alla volta, <%= maxMb %> MB ciascuna.</small></label>
+
+    <label class="check"><input type="checkbox" name="published" value="1"<% if (event.published) { %> checked<% } %>> Visibile sul sito</label>
+    <div class="actions"><button class="button">Salva convegno</button> <a href="/admin">Annulla</a></div>
+  </form>
+  <% if (id) { %>
+  <details class="danger">
+    <summary>Elimina convegno</summary>
+    <form method="post" action="/admin/convegni/<%= id %>/elimina">
+      <p>Verranno eliminati anche la copertina e tutte le foto. Non si può annullare.</p>
+      <button class="button bad">Elimina definitivamente</button>
+    </form>
+  </details>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,10 @@
+<%- include('../partials/head') %>
+<section class="narrow">
+  <h1>Area riservata</h1>
+  <%- include('../partials/errors', { errors: error ? [error] : [] }) %>
+  <form class="form" method="post" action="/admin/login">
+    <label>Password <input name="password" type="password" required autocomplete="current-password" autofocus></label>
+    <button class="button">Accedi</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,23 @@
+<%- include('partials/head') %>
+<section class="narrow">
+  <h1>Contatti</h1>
+  <% if (sent) { %>
+  <p class="notice good" role="status">Messaggio inviato. Ti risponderemo via email.</p>
+  <% } %>
+  <% if (site.email) { %>
+  <p class="lead">Scrivici a <a href="mailto:<%= site.email %>"><%= site.email %></a><%= formEnabled ? ' oppure usa il modulo.' : '.' %></p>
+  <% } else { %>
+  <p class="lead">I recapiti saranno presto disponibili.</p>
+  <% } %>
+  <% if (formEnabled && !sent) { %>
+  <%- include('partials/errors') %>
+  <form class="form" method="post" action="/contatti">
+    <label>Nome <input name="name" required maxlength="100" autocomplete="name" value="<%= values.name %>"></label>
+    <label>Email <input name="email" type="email" required maxlength="200" autocomplete="email" value="<%= values.email %>"></label>
+    <label>Messaggio <textarea name="message" required maxlength="5000" rows="7"><%= values.message %></textarea></label>
+    <div class="trap" aria-hidden="true"><label>Sito web <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <button class="button">Invia messaggio</button>
+  </form>
+  <% } %>
+</section>
+<%- include('partials/foot') %>
