@@ -51,4 +51,4 @@ Serve un hosting che esegua Node.js con un **disco persistente**: database, imma
 - `src/db.js`, `src/media.js`, `src/auth.js` database, file caricati, accesso
 - `views/`, `public/` pagine pubbliche e stile
 
-Strumenti: [Astryx](https://github.com/meta/astryx) per l'area riservata, [Hairline](https://github.com/lucasmarkes/hairline) per la figura dell'archivio, [Hallmark](https://github.com/Nutlope/hallmark) (in `.claude/skills`) come guida per il design.
+Strumenti: [Astryx](https://github.com/meta/astryx) per l'area riservata, [Hairline](https://github.com/lucasmarkes/hairline) per lo schedario nella pagina dei convegni, [Hallmark](https://github.com/Nutlope/hallmark) (in `.claude/skills`) come guida per il design.

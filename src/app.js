@@ -79,6 +79,11 @@ export function createApp(config, { mailer } = {}) {
   Object.assign(app.locals, {
     site: { ...company, name: config.siteName, email: config.contactEmail },
     formatDates,
+    /** "Nome - Tema del convegno" diventa ["Nome", "Tema del convegno"]. */
+    splitTitle(title) {
+      const i = title.indexOf(' - ');
+      return i > 0 && i <= 70 ? [title.slice(0, i), title.slice(i + 3)] : [title, ''];
+    },
     isUpcoming: (e) => (e.end_date || e.start_date) >= today(),
   });
 
@@ -128,13 +133,19 @@ export function createApp(config, { mailer } = {}) {
   app.get('/', (req, res) => {
     const events = db.published();
     const past = events.filter((e) => !app.locals.isUpcoming(e));
+    // Alla parete stanno quattro locandine verticali, possibilmente non le stesse mostrate più sotto.
+    const latest = past.slice(0, 4);
+    const upright = past.filter((e) => e.cover && e.cover_width / e.cover_height < 0.75);
+    const others = upright.filter((e) => !latest.includes(e));
     res.render('home', {
       title: null,
       upcoming: events.filter(app.locals.isUpcoming).reverse(),
-      posters: past.filter((e) => e.cover).slice(0, 12),
-      total: past.length,
-      years: countByYear(past),
+      wall: (others.length >= 4 ? others : upright).slice(0, 4),
+      latest,
+      total: events.length,
+      since: events.at(-1)?.start_date.slice(0, 4),
       services,
+      history,
       clients,
     });
   });

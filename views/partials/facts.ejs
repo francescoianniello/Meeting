@@ -1,0 +1,6 @@
+<dl class="facts">
+  <div><dt>Quando</dt><dd><%= formatDates(event) %><% if (event.time) { %>, ore <%= event.time %><% } %></dd></div>
+  <% if (event.place) { %><div><dt>Dove</dt><dd><%= event.place %></dd></div><% } %>
+  <% if (event.credits) { %><div><dt>Crediti</dt><dd><%= event.credits %> ECM</dd></div><% } %>
+  <% if (locals.code && event.ecm_code) { %><div><dt>Codice ECM</dt><dd><%= event.ecm_code %></dd></div><% } %>
+</dl>

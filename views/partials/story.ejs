@@ -1,0 +1,9 @@
+<section class="container block story">
+  <div>
+    <h2>Provider ECM nazionale n. <%= site.provider %></h2>
+    <p class="story-text"><%= text %></p>
+  </div>
+  <ol class="history">
+    <% history.forEach(([year, what]) => { %><li><span class="history-year"><%= year %></span> <p><%= what %></p></li><% }) %>
+  </ol>
+</section>

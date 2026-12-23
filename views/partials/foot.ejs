@@ -1,22 +1,39 @@
 </main>
 <footer class="foot">
-  <div class="container foot-grid">
-    <div class="foot-contact">
-      <a class="foot-big" href="mailto:<%= site.email %>"><%= site.email %></a>
-      <a class="foot-big" href="<%= site.phone.href %>"><%= site.phone.label %></a>
+  <div class="container">
+    <div class="foot-grid">
+      <div>
+        <h2>Il sito</h2>
+        <ul>
+          <li><a href="/convegni">Convegni e corsi</a></li>
+          <li><a href="/chi-siamo">Chi siamo</a></li>
+          <li><a href="/contatti">Contatti</a></li>
+          <li><a href="<%= site.fad %>">Piattaforma FAD</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Dove siamo</h2>
+        <% site.offices.filter((o) => o.name === 'Sede operativa').forEach((o) => { %><address><%= o.address %><br><%= o.city %></address><% }) %>
+      </div>
+      <div>
+        <h2>Scrivici o chiama</h2>
+        <ul>
+          <li><a href="mailto:<%= site.email %>"><%= site.email %></a></li>
+          <li><a href="<%= site.phone.href %>"><%= site.phone.label %></a></li>
+          <li><a href="<%= site.whatsapp %>">WhatsApp</a></li>
+          <li><a href="<%= site.facebook %>">Facebook</a></li>
+          <li><a href="<%= site.instagram %>">Instagram</a></li>
+        </ul>
+      </div>
+      <% if (path === '/contatti') { %><p class="foot-line two">Congressi e corsi ECM su misura. <span>Dal 1996.</span></p>
+      <% } else { %><p class="foot-line two"><a href="/contatti">Parlaci del tuo evento. <span>Al resto pensiamo noi.</span></a></p><% } %>
     </div>
-    <% site.offices.forEach((o) => { %>
-    <address><strong><%= o.name %></strong><br><%= o.address %><br><%= o.city %></address>
-    <% }) %>
-    <ul class="foot-links">
-      <li><a href="<%= site.whatsapp %>">WhatsApp</a></li>
-      <li><a href="<%= site.facebook %>">Facebook</a></li>
-      <li><a href="<%= site.instagram %>">Instagram</a></li>
-      <li><a href="<%= site.fad %>">Piattaforma FAD</a></li>
-      <li><a href="<%= site.privacy %>">Privacy</a></li>
-      <li><a href="/admin">Area riservata</a></li>
-    </ul>
-    <p class="foot-legal"><%= site.name %>, partita IVA <%= site.vat %></p>
+    <div class="foot-legal">
+      <% const legal = site.offices.find((o) => o.name === 'Sede legale'); %>
+      <span><%= site.name %>, <%= legal.address %>, <%= legal.city %>, partita IVA <%= site.vat %></span>
+      <a href="<%= site.privacy %>">Privacy</a>
+      <a href="/admin">Area riservata</a>
+    </div>
   </div>
 </footer>
 </body>

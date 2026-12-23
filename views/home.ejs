@@ -1,61 +1,55 @@
 <%- include('partials/head') %>
-<section class="hero">
-  <div class="container hero-text">
-    <h1>Organizziamo congressi e corsi ECM dal 1996</h1>
-    <p>Dalla scelta della sede ai crediti formativi, con uno staff dedicato.</p>
-    <div class="actions">
-      <a class="btn btn-light" href="/contatti">Parlaci del tuo evento</a>
-      <a class="btn btn-ghost" href="/convegni">Sfoglia l'archivio</a>
-    </div>
-  </div>
-  <% if (posters.length) { %>
-  <ul class="rail" aria-label="Le locandine degli ultimi convegni" tabindex="0">
-    <% posters.forEach((e, i) => { %>
-    <li><a href="/convegni/<%= e.slug %>"><img src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="<%= e.title %>"<% if (i > 5) { %> loading="lazy"<% } %>></a></li>
+<section class="container hero">
+  <% if (wall.length) { %>
+  <ul class="wall" aria-label="Alcune delle nostre locandine">
+    <% wall.forEach((e) => { %>
+    <li><a href="/convegni/<%= e.slug %>"><img src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="<%= e.title %>"></a></li>
     <% }) %>
   </ul>
   <% } %>
-</section>
-
-<% upcoming.forEach((e) => { %>
-<section class="container next" aria-labelledby="next-<%= e.id %>">
-  <% if (e.cover) { %><a class="next-poster" href="/convegni/<%= e.slug %>" tabindex="-1" aria-hidden="true"><img src="/media/<%= e.cover %>.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="" loading="lazy"></a><% } %>
-  <div>
-    <h2 id="next-<%= e.id %>">Prossimo appuntamento: <%= formatDates(e) %></h2>
-    <p class="next-title"><%= e.title %></p>
-    <p class="next-meta"><% if (e.place) { %><%= e.place %><% } %><% if (e.time) { %>, ore <%= e.time %><% } %><% if (e.credits) { %><br><%= e.credits %> crediti ECM<% } %></p>
-    <div class="actions">
-      <%- include('partials/register-button', { event: e }) %>
-      <a class="btn btn-line" href="/convegni/<%= e.slug %>">Dettagli dell'evento</a>
-    </div>
+  <h1 class="two">Congressi e corsi ECM su misura. <span>A Maddaloni, dal 1996.</span></h1>
+  <div class="actions">
+    <a class="btn" href="/contatti">Parlaci del tuo evento</a>
+    <a class="btn btn-text" href="/convegni">Sfoglia l'archivio</a>
   </div>
 </section>
-<% }) %>
 
-<section class="container block">
-  <h2>Cosa curiamo per il tuo evento</h2>
-  <%- include('partials/services') %>
-</section>
-
-<% if (total) { %>
-<section class="records">
-  <div class="container records-grid">
-    <div class="figure" data-figure="riffle" data-label="Uno schedario di otto cartelle: quella sotto il puntatore si alza"></div>
+<% if (upcoming.length) { %>
+<section class="grey block" aria-label="Prossimi appuntamenti">
+  <% upcoming.forEach((e) => { const [name, topic] = splitTitle(e.title); %>
+  <article class="container next">
+    <% if (e.cover) { %><a class="next-poster" href="/convegni/<%= e.slug %>" tabindex="-1" aria-hidden="true"><img src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="" loading="lazy"></a><% } %>
     <div>
-      <h2><%= total %> eventi in archivio, anno per anno</h2>
-      <ul class="years">
-        <% years.forEach(([year, count]) => { %>
-        <li><a href="/convegni?anno=<%= year %>"><span class="years-n"><%= year %></span><span><%= count %> <%= count === 1 ? 'evento' : 'eventi' %></span></a></li>
-        <% }) %>
-      </ul>
+      <h2><%= name %></h2>
+      <% if (topic) { %><p class="lead"><%= topic %></p><% } %>
+      <%- include('partials/facts', { event: e }) %>
+      <div class="actions">
+        <%- include('partials/register-button', { event: e }) %>
+        <a class="btn btn-text" href="/convegni/<%= e.slug %>">Dettagli dell'evento</a>
+      </div>
     </div>
-  </div>
+  </article>
+  <% }) %>
 </section>
 <% } %>
 
 <section class="container block">
-  <h2>Tra i nostri clienti</h2>
-  <p class="clients"><%= clients.join(', ') %></p>
+  <h2>Cosa curiamo per il tuo evento</h2>
+  <%- include('partials/services', { max: 3 }) %>
 </section>
-<script type="module" src="/figures.js"></script>
+
+<% if (latest.length) { %>
+<section class="night block">
+  <div class="container">
+    <div class="split">
+      <h2 class="two">Ultimi convegni <span><%= total %> in archivio, dal <%= since %></span></h2>
+      <a class="btn btn-light" href="/convegni">Tutti i convegni</a>
+    </div>
+    <div class="posters posters-latest"><% latest.forEach((e) => { %><%- include('partials/poster', { e, short: true }) %><% }) %></div>
+  </div>
+</section>
+<% } %>
+
+<%- include('partials/story', { text: 'Assegniamo direttamente i crediti formativi a tutti i professionisti sanitari.' }) %>
+<%- include('partials/clients') %>
 <%- include('partials/foot') %>

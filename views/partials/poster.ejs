@@ -1,7 +1,5 @@
 <a class="poster" href="/convegni/<%= e.slug %>">
-  <% if (e.cover) { %>
-  <img src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="" loading="lazy">
-  <% } else { %><span class="poster-blank" aria-hidden="true"><%= e.title %></span><% } %>
-  <span class="poster-title"><%= e.title %></span>
+  <span class="poster-frame"><% if (e.cover) { %><img<% if (e.cover_width / e.cover_height > 0.8) { %> class="whole"<% } %> src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="" loading="lazy"><% } else { %><span class="poster-blank" aria-hidden="true"><%= splitTitle(e.title)[0] %></span><% } %></span>
+  <span class="poster-title"><%= locals.short ? e.title.split(/ - |: /)[0] : e.title %></span>
   <span class="poster-date"><%= formatDates(e) %></span>
 </a>

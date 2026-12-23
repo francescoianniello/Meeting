@@ -5,17 +5,12 @@
   <div class="event-text">
     <% if (!event.published) { %><p class="notice">Bozza: questa pagina è visibile solo a te.</p><% } %>
     <h1><%= event.title %></h1>
-    <dl class="facts">
-      <div><dt>Quando</dt><dd><%= formatDates(event) %><% if (event.time) { %>, ore <%= event.time %><% } %></dd></div>
-      <% if (event.place) { %><div><dt>Dove</dt><dd><%= event.place %></dd></div><% } %>
-      <% if (event.credits) { %><div><dt>Crediti ECM</dt><dd><%= event.credits %></dd></div><% } %>
-      <% if (event.ecm_code) { %><div><dt>Codice ECM</dt><dd><%= event.ecm_code %></dd></div><% } %>
-    </dl>
+    <%- include('partials/facts', { event, code: true }) %>
     <% if (upcoming || event.program) { %>
     <div class="actions">
       <%- include('partials/register-button', { event }) %>
       <% if (event.program) { %><a class="btn btn-line" href="/media/<%= event.program %>.pdf">Scarica il programma (PDF)</a><% } %>
-      <% if (upcoming) { %><a class="btn btn-line" href="/contatti?evento=<%= event.slug %>">Chiedi informazioni</a><% } %>
+      <% if (upcoming) { %><a class="btn btn-text" href="/contatti?evento=<%= event.slug %>">Chiedi informazioni</a><% } %>
     </div>
     <% } %>
     <% if (event.description) { %><div class="prose"><%= event.description %></div><% } %>

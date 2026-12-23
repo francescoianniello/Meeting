@@ -1,5 +1,5 @@
-<dl class="services">
-  <% services.forEach((s) => { %>
-  <div><dt><%= s.name %></dt><dd><%= s.items.join(', ') %></dd></div>
+<ul class="cards">
+  <% services.forEach((s) => { const list = s.items.slice(0, max).join(', '); %>
+  <li><h3><%= s.name %></h3><p><%= list[0].toUpperCase() + list.slice(1) %>.</p></li>
   <% }) %>
-</dl>
+</ul>
