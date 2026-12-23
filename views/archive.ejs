@@ -1,0 +1,28 @@
+<%- include('partials/head', { description: 'Congressi, eventi e corsi ECM organizzati da Meeting & Words, con locandine e programmi.' }) %>
+<section class="container page-head">
+  <h1>Convegni e corsi</h1>
+  <form class="search" method="get" action="/convegni" role="search">
+    <label for="q">Cerca per titolo, luogo o argomento</label>
+    <div>
+      <input id="q" name="q" type="search" value="<%= q %>" maxlength="100">
+      <% if (year) { %><input type="hidden" name="anno" value="<%= year %>"><% } %>
+      <button class="btn">Cerca</button>
+    </div>
+  </form>
+  <nav class="filter" aria-label="Anno">
+    <% const link = (y) => '/convegni' + (y || q ? '?' : '') + [y && `anno=${y}`, q && `q=${encodeURIComponent(q)}`].filter(Boolean).join('&'); %>
+    <a href="<%= link('') %>"<% if (!year) { %> aria-current="true"<% } %>>Tutti</a>
+    <% years.forEach(([y]) => { %><a href="<%= link(y) %>"<% if (y === year) { %> aria-current="true"<% } %>><%= y %></a><% }) %>
+  </nav>
+</section>
+<div class="container">
+  <% if (q) { %><p class="found" role="status"><%= found === 1 ? 'Un risultato' : `${found} risultati` %> per “<%= q %>”<%= year ? ` nel ${year}` : '' %>. <a href="/convegni">Azzera la ricerca</a></p><% } %>
+  <% if (!found && !q) { %><p class="found">L'archivio dei convegni sarà presto online.</p><% } %>
+  <% groups.forEach(([y, events]) => { %>
+  <section class="year" aria-labelledby="y<%= y %>">
+    <h2 id="y<%= y %>"><%= y %></h2>
+    <div class="wall"><% events.forEach((e) => { %><%- include('partials/poster', { e }) %><% }) %></div>
+  </section>
+  <% }) %>
+</div>
+<%- include('partials/foot') %>

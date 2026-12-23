@@ -1,0 +1,17 @@
+/* Solo ciò che Astryx non copre: cornice della pagina, campi nativi, anteprime. */
+@font-face { font-family: Archivo; src: url(/fonts/archivo-latin-standard-normal.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:where(html) { color-scheme: light; }
+body { margin: 0; }
+.admin-main { margin-inline: auto; padding: var(--spacing-8) var(--spacing-4); }
+.admin-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--spacing-4); }
+.native-input { box-sizing: border-box; width: 100%; min-height: 36px; padding: var(--spacing-1) var(--spacing-2); font: inherit; color: var(--color-text-primary); background: var(--color-background-surface); border: 1px solid var(--color-border-emphasized, #8a8a8a); border-radius: var(--radius-element, 8px); }
+.native-input:focus-visible, .admin-main summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.admin-thumb { display: block; width: 56px; height: 72px; object-fit: cover; object-position: top; }
+.admin-cover { display: block; align-self: start; width: auto; max-width: 100%; max-height: 280px; }
+@media (max-width: 40rem) { .admin-main table { min-width: 0 !important; table-layout: auto; } .admin-main :is(th, td):is(:first-child, :last-child) { display: none; } }
+.admin-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--spacing-2); }
+.admin-photos label { position: relative; }
+.admin-photos input { position: absolute; top: var(--spacing-2); left: var(--spacing-2); width: 20px; height: 20px; accent-color: var(--color-accent); }
+.admin-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.admin-photos input:checked + img { opacity: 0.35; }
+.admin-main summary { cursor: pointer; }

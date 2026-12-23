@@ -1,20 +1,38 @@
-<%- include('partials/head') %>
-<article class="event">
-  <% if (!event.published) { %><p class="notice">Bozza: questa pagina è visibile solo a te.</p><% } %>
-  <header>
+<% const summary = event.description.replace(/\s+/g, ' ').slice(0, 155).replace(/\s\S*$/, ''); %>
+<%- include('partials/head', { image: event.cover, description: summary || `${event.title}, ${formatDates(event)}` }) %>
+<% const upcoming = isUpcoming(event); %>
+<article class="container event">
+  <div class="event-text">
+    <% if (!event.published) { %><p class="notice">Bozza: questa pagina è visibile solo a te.</p><% } %>
     <h1><%= event.title %></h1>
-    <p class="meta"><%= formatDates(event) %><% if (event.place) { %><br><%= event.place %><% } %></p>
-  </header>
-  <% if (event.cover) { %><img class="event-cover" src="/media/<%= event.cover %>.webp" alt=""><% } %>
-  <div class="prose"><%= event.description %></div>
-  <% if (photos.length) { %>
-  <h2>Foto</h2>
-  <ul class="gallery">
-    <% photos.forEach((p, i) => { %>
-    <li><a href="/media/<%= p.file %>.webp"><img src="/media/<%= p.file %>-s.webp" alt="<%= event.title %>, foto <%= i + 1 %>" loading="lazy"></a></li>
-    <% }) %>
-  </ul>
+    <dl class="facts">
+      <div><dt>Quando</dt><dd><%= formatDates(event) %><% if (event.time) { %>, ore <%= event.time %><% } %></dd></div>
+      <% if (event.place) { %><div><dt>Dove</dt><dd><%= event.place %></dd></div><% } %>
+      <% if (event.credits) { %><div><dt>Crediti ECM</dt><dd><%= event.credits %></dd></div><% } %>
+      <% if (event.ecm_code) { %><div><dt>Codice ECM</dt><dd><%= event.ecm_code %></dd></div><% } %>
+    </dl>
+    <% if (upcoming || event.program) { %>
+    <div class="actions">
+      <% if (upcoming && event.registration_url) { %><a class="btn" href="<%= event.registration_url %>">Iscriviti</a><% } %>
+      <% if (event.program) { %><a class="btn btn-line" href="/media/<%= event.program %>.pdf">Scarica il programma (PDF)</a><% } %>
+      <% if (upcoming) { %><a class="btn btn-line" href="/contatti?evento=<%= event.slug %>">Chiedi informazioni</a><% } %>
+    </div>
+    <% } %>
+    <% if (event.description) { %><div class="prose"><%= event.description %></div><% } %>
+  </div>
+  <% if (event.cover) { %>
+  <a class="event-poster" href="/media/<%= event.cover %>.webp"><img src="/media/<%= event.cover %>.webp" width="<%= event.cover_width %>" height="<%= event.cover_height %>" alt="Locandina: <%= event.title %>"></a>
   <% } %>
-  <p class="back"><a href="/#convegni">Tutti i convegni</a></p>
+  <% if (photos.length) { %>
+  <section class="event-photos">
+    <h2>Foto</h2>
+    <ul class="gallery">
+      <% photos.forEach((p, i) => { %>
+      <li><a href="/media/<%= p.file %>.webp"><img src="/media/<%= p.file %>-s.webp" alt="<%= event.title %>, foto <%= i + 1 %>" loading="lazy"></a></li>
+      <% }) %>
+    </ul>
+  </section>
+  <% } %>
 </article>
+<p class="container back"><a href="/convegni?anno=<%= event.start_date.slice(0, 4) %>">Tutti gli eventi del <%= event.start_date.slice(0, 4) %></a></p>
 <%- include('partials/foot') %>

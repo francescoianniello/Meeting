@@ -3,23 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title ? `${title} | ${site.name}` : `${site.name}: convegni` %></title>
-  <% if (path.startsWith('/admin')) { %><meta name="robots" content="noindex"><% } %>
+  <% const pageTitle = title ? `${title} | ${site.name}` : `${site.name}: congressi, eventi e corsi ECM`; %>
+  <% const about = locals.description || 'Meeting & Words organizza congressi, eventi e corsi di formazione ECM dal 1996. Provider ECM nazionale n. 1037, a Maddaloni e Sorrento.'; %>
+  <title><%= pageTitle %></title>
+  <meta name="description" content="<%= about %>">
+  <meta property="og:title" content="<%= pageTitle %>">
+  <meta property="og:description" content="<%= about %>">
+  <% if (locals.image) { %><meta property="og:image" content="<%= url %>/media/<%= image %>.webp"><% } %>
+  <meta name="theme-color" content="#b11739">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Vai al contenuto</a>
-<header class="top">
-  <a class="brand" href="/"><%= site.name %></a>
+<header class="nav container">
+  <a class="nav-logo" href="/"><img src="/img/logo.svg" width="541" height="286" alt="<%= site.name %>, pagina iniziale"></a>
   <nav aria-label="Principale">
-    <% if (locals.admin) { %>
-      <a href="/admin">Gestione</a>
-      <form method="post" action="/admin/logout"><button class="link">Esci</button></form>
-    <% } else { %>
-      <a href="/#convegni">Convegni</a>
-      <a href="/contatti"<% if (path === '/contatti') { %> aria-current="page"<% } %>>Contatti</a>
-    <% } %>
+    <% [['/convegni', 'Convegni'], ['/chi-siamo', 'Chi siamo'], ['/contatti', 'Contatti']].forEach(([href, label]) => { %>
+    <a href="<%= href %>"<% if (path.startsWith(href)) { %> aria-current="page"<% } %>><%= label %></a>
+    <% }) %>
   </nav>
 </header>
 <main id="main">

@@ -1,25 +1,61 @@
 <%- include('partials/head') %>
 <section class="hero">
-  <h1>I convegni che abbiamo organizzato, anno dopo anno</h1>
-  <p>Sfoglia l'archivio e guarda le foto. Se ne hai uno da organizzare, <a href="/contatti">scrivici</a>.</p>
-</section>
-<div id="convegni" class="archive">
-  <% if (!years.length) { %><p class="empty">L'archivio dei convegni sarà presto online.</p><% } %>
-  <% years.forEach(([year, events], y) => { %>
-  <section class="year" aria-labelledby="y<%= year %>">
-    <h2 id="y<%= year %>"><%= year %></h2>
-    <div class="events">
-      <% events.forEach((e, i) => { %>
-      <a class="card" href="/convegni/<%= e.slug %>">
-        <div class="cover">
-          <% if (e.cover) { %><img src="/media/<%= e.cover %><%= i ? '-s' : '' %>.webp" alt=""<% if (y || i) { %> loading="lazy"<% } %>><% } %>
-        </div>
-        <h3><%= e.title %></h3>
-        <p><%= formatDates(e) %><% if (e.place) { %><br><%= e.place %><% } %></p>
-      </a>
-      <% }) %>
+  <div class="container hero-text">
+    <h1>Organizziamo congressi e corsi ECM dal 1996</h1>
+    <p>Dalla scelta della sede ai crediti formativi, con uno staff dedicato.</p>
+    <div class="actions">
+      <a class="btn btn-light" href="/contatti">Parlaci del tuo evento</a>
+      <a class="btn btn-ghost" href="/convegni">Sfoglia l'archivio</a>
     </div>
-  </section>
-  <% }) %>
-</div>
+  </div>
+  <% if (posters.length) { %>
+  <ul class="rail" aria-label="Le locandine degli ultimi convegni" tabindex="0">
+    <% posters.forEach((e, i) => { %>
+    <li><a href="/convegni/<%= e.slug %>"><img src="/media/<%= e.cover %>-s.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="<%= e.title %>"<% if (i > 5) { %> loading="lazy"<% } %>></a></li>
+    <% }) %>
+  </ul>
+  <% } %>
+</section>
+
+<% upcoming.forEach((e) => { %>
+<section class="container next" aria-labelledby="next-<%= e.id %>">
+  <% if (e.cover) { %><a class="next-poster" href="/convegni/<%= e.slug %>" tabindex="-1" aria-hidden="true"><img src="/media/<%= e.cover %>.webp" width="<%= e.cover_width %>" height="<%= e.cover_height %>" alt="" loading="lazy"></a><% } %>
+  <div>
+    <h2 id="next-<%= e.id %>">Prossimo appuntamento: <%= formatDates(e) %></h2>
+    <p class="next-title"><%= e.title %></p>
+    <p class="next-meta"><% if (e.place) { %><%= e.place %><% } %><% if (e.time) { %>, ore <%= e.time %><% } %><% if (e.credits) { %><br><%= e.credits %> crediti ECM<% } %></p>
+    <div class="actions">
+      <% if (e.registration_url) { %><a class="btn" href="<%= e.registration_url %>">Iscriviti</a><% } %>
+      <a class="btn btn-line" href="/convegni/<%= e.slug %>">Dettagli dell'evento</a>
+    </div>
+  </div>
+</section>
+<% }) %>
+
+<section class="container block">
+  <h2>Cosa curiamo per il tuo evento</h2>
+  <%- include('partials/services') %>
+</section>
+
+<% if (total) { %>
+<section class="records">
+  <div class="container records-grid">
+    <div class="figure" data-figure="riffle" data-label="Uno schedario di otto cartelle: quella sotto il puntatore si alza"></div>
+    <div>
+      <h2><%= total %> eventi in archivio, anno per anno</h2>
+      <ul class="years">
+        <% years.forEach(([year, count]) => { %>
+        <li><a href="/convegni?anno=<%= year %>"><span class="years-n"><%= year %></span><span><%= count %> <%= count === 1 ? 'evento' : 'eventi' %></span></a></li>
+        <% }) %>
+      </ul>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<section class="container block">
+  <h2>Tra i nostri clienti</h2>
+  <p class="clients"><%= clients.join(', ') %></p>
+</section>
+<script type="module" src="/figures.js"></script>
 <%- include('partials/foot') %>

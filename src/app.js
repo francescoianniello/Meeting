@@ -6,20 +6,15 @@ import multer from 'multer';
 import nodemailer from 'nodemailer';
 import { rateLimit } from 'express-rate-limit';
 import { openDb } from './db.js';
-import { imageStore, ImageError } from './images.js';
+import { mediaStore, MediaError } from './media.js';
 import { createAuth, sameOriginOnly } from './auth.js';
+import { formatDates, today } from './dates.js';
+import { company, services, history, clients, oldPages } from './site.js';
+import * as adminPages from './admin.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_FILES = 20;
 const MAX_MB = 15;
-
-const dateFormat = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-export function formatDates({ start_date, end_date }) {
-  const start = new Date(start_date);
-  return end_date && end_date !== start_date
-    ? dateFormat.formatRange(start, new Date(end_date))
-    : dateFormat.format(start);
-}
 
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
@@ -30,7 +25,11 @@ function readEvent(body) {
     title: text(body.title, 200),
     start_date: text(body.start_date, 10),
     end_date: text(body.end_date, 10) || null,
-    place: text(body.place, 200),
+    time: text(body.time, 50),
+    place: text(body.place, 300),
+    credits: text(body.credits, 20),
+    ecm_code: text(body.ecm_code, 50),
+    registration_url: text(body.registration_url, 500),
     description: text(body.description, 20000),
     published: body.published ? 1 : 0,
   };
@@ -39,14 +38,14 @@ function readEvent(body) {
   if (!isDate(event.start_date)) errors.push('Inserisci la data di inizio.');
   if (event.end_date && !isDate(event.end_date)) errors.push('La data di fine non è valida.');
   else if (event.end_date && event.end_date < event.start_date) errors.push('La data di fine precede quella di inizio.');
-  if (!event.description) errors.push('Inserisci la descrizione.');
+  if (event.registration_url && !/^https?:\/\//.test(event.registration_url)) errors.push('Il link per iscriversi deve iniziare con https://');
   return { event, errors };
 }
 
 export function createApp(config, { mailer } = {}) {
   const db = openDb(config.dataDir);
   const mediaDir = path.join(config.dataDir, 'media');
-  const images = imageStore(mediaDir);
+  const media = mediaStore(mediaDir);
   const auth = createAuth(config);
   const { smtp } = config;
   mailer ??= smtp && nodemailer.createTransport({
@@ -61,8 +60,11 @@ export function createApp(config, { mailer } = {}) {
   app.set('view engine', 'ejs');
   app.set('views', path.join(root, 'views'));
   app.set('trust proxy', config.trustProxy);
-  app.locals.site = { name: config.siteName, email: config.contactEmail };
-  app.locals.formatDates = formatDates;
+  Object.assign(app.locals, {
+    site: { ...company, name: config.siteName, email: config.contactEmail },
+    formatDates,
+    isUpcoming: (e) => (e.end_date || e.start_date) >= today(),
+  });
 
   app.use(helmet({
     // "no-referrer" (predefinito) farebbe inviare Origin: null dai nostri moduli.
@@ -70,10 +72,14 @@ export function createApp(config, { mailer } = {}) {
     contentSecurityPolicy: { directives: { upgradeInsecureRequests: config.production ? [] : null } },
   }));
   app.use('/fonts', express.static(path.join(root, 'node_modules/@fontsource-variable/archivo/files'), { maxAge: '30d' }));
+  app.use('/vendor/hairline.js', express.static(path.join(root, 'node_modules/@lucasmarkes/hairline/dist/index.js'), { maxAge: '1d' }));
+  app.use('/vendor/astryx/reset.css', express.static(path.join(root, 'node_modules/@astryxdesign/core/src/reset.css'), { maxAge: '1d' }));
+  app.use('/vendor/astryx/astryx.css', express.static(path.join(root, 'node_modules/@astryxdesign/core/dist/astryx.css'), { maxAge: '1d' }));
   app.use('/media', express.static(mediaDir, { maxAge: '365d', immutable: true }));
   app.use(express.static(path.join(root, 'public')));
   app.use((req, res, next) => {
     res.locals.path = req.path;
+    res.locals.url = `${req.protocol}://${req.host}`;
     next();
   });
   app.use(sameOriginOnly);
@@ -92,14 +98,45 @@ export function createApp(config, { mailer } = {}) {
 
   // --- Sito pubblico ---
 
-  app.get('/', (req, res) => {
+  const countByYear = (events) => {
     const years = new Map();
-    for (const e of db.published()) {
+    for (const e of events) {
       const year = e.start_date.slice(0, 4);
-      years.set(year, [...(years.get(year) ?? []), e]);
+      years.set(year, (years.get(year) ?? 0) + 1);
     }
-    res.render('home', { title: null, years: [...years] });
+    return [...years];
+  };
+
+  app.get('/', (req, res) => {
+    const events = db.published();
+    const past = events.filter((e) => !app.locals.isUpcoming(e));
+    res.render('home', {
+      title: null,
+      upcoming: events.filter(app.locals.isUpcoming).reverse(),
+      posters: past.filter((e) => e.cover).slice(0, 12),
+      total: past.length,
+      years: countByYear(past),
+      services,
+      clients,
+    });
   });
+
+  app.get('/convegni', (req, res) => {
+    const events = db.published();
+    const q = text(req.query.q, 100);
+    const year = /^\d{4}$/.test(req.query.anno) ? req.query.anno : '';
+    const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const words = plain(q).split(/\s+/).filter(Boolean);
+    const found = events.filter((e) => {
+      if (year && !e.start_date.startsWith(year)) return false;
+      const haystack = plain(`${e.title} ${e.place} ${e.description}`);
+      return words.every((w) => haystack.includes(w));
+    });
+    const groups = countByYear(found).map(([y]) => [y, found.filter((e) => e.start_date.startsWith(y))]);
+    res.render('archive', { title: 'Convegni e corsi', q, year, groups, found: found.length, years: countByYear(events) });
+  });
+
+  app.get('/chi-siamo', (req, res) => res.render('about', { title: 'Chi siamo', services, history, clients }));
 
   app.get('/convegni/:slug', (req, res, next) => {
     const event = db.bySlug(req.params.slug);
@@ -111,7 +148,11 @@ export function createApp(config, { mailer } = {}) {
   const contactPage = (res, extra = {}) =>
     res.render('contact', { title: 'Contatti', formEnabled, values: {}, errors: [], sent: false, ...extra });
 
-  app.get('/contatti', (req, res) => contactPage(res, { sent: 'inviato' in req.query }));
+  app.get('/contatti', (req, res) => {
+    const event = typeof req.query.evento === 'string' ? db.bySlug(req.query.evento) : null;
+    const values = event?.published ? { message: `Vorrei informazioni su: ${event.title} (${formatDates(event)}).\n\n` } : {};
+    contactPage(res, { sent: 'inviato' in req.query, values });
+  });
 
   app.post('/contatti', limiter(10), async (req, res, next) => {
     if (!formEnabled) return next();
@@ -145,6 +186,21 @@ export function createApp(config, { mailer } = {}) {
     res.redirect(303, '/contatti?inviato');
   });
 
+  // --- Indirizzi del vecchio sito ---
+
+  app.get(Object.keys(oldPages), (req, res) => res.redirect(301, oldPages[req.path]));
+  app.get(/^\/eventi(?:-ecm)?\/.*?-(\d+)(?:\.html|\/iscrizione\.html)$/, (req, res, next) => {
+    const event = db.byLegacyId(Number(req.params[0]));
+    if (!event) return next();
+    res.redirect(301, `/convegni/${event.slug}`);
+  });
+
+  app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nSitemap: ${res.locals.url}/sitemap.xml\n`));
+  app.get('/sitemap.xml', (req, res) => {
+    const pages = ['/', '/convegni', '/chi-siamo', '/contatti', ...db.published().map((e) => `/convegni/${e.slug}`)];
+    res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `<url><loc>${encodeURI(res.locals.url + p)}</loc></url>`).join('\n')}\n</urlset>`);
+  });
+
   // --- Area admin ---
 
   const admin = express.Router();
@@ -154,10 +210,12 @@ export function createApp(config, { mailer } = {}) {
     next();
   });
 
-  admin.get('/login', (req, res) => res.render('admin/login', { title: 'Accesso', error: null }));
+  admin.get('/theme.css', (req, res) => res.set('Cache-Control', 'public, max-age=86400').type('css').send(adminPages.themeCSS));
+
+  admin.get('/login', (req, res) => res.send(adminPages.login({ site: app.locals.site })));
   admin.post('/login', limiter(10), (req, res) => {
     if (!auth.checkPassword(req.body.password)) {
-      return res.status(401).render('admin/login', { title: 'Accesso', error: 'Password errata.' });
+      return res.status(401).send(adminPages.login({ site: app.locals.site, error: 'Password errata.' }));
     }
     auth.login(res);
     res.redirect(303, '/admin');
@@ -165,7 +223,6 @@ export function createApp(config, { mailer } = {}) {
 
   admin.use((req, res, next) => {
     if (!auth.isAdmin(req)) return res.redirect(303, '/admin/login');
-    res.locals.admin = true;
     next();
   });
 
@@ -174,18 +231,17 @@ export function createApp(config, { mailer } = {}) {
     res.redirect(303, '/');
   });
 
-  admin.get('/', (req, res) => res.render('admin/list', { title: 'Convegni', events: db.allEvents() }));
+  admin.get('/', (req, res) => res.send(adminPages.list({ site: app.locals.site, events: db.allEvents() })));
 
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: MAX_MB * 1024 * 1024 },
-  }).fields([{ name: 'cover', maxCount: 1 }, { name: 'photos', maxCount: MAX_FILES }]);
+  }).fields([{ name: 'cover', maxCount: 1 }, { name: 'program', maxCount: 1 }, { name: 'photos', maxCount: MAX_FILES }]);
 
   const formPage = (res, id, event, errors = []) =>
-    res.render('admin/form', {
-      title: id ? 'Modifica convegno' : 'Nuovo convegno',
-      id, event, errors, photos: id ? db.photos(id) : [], maxFiles: MAX_FILES, maxMb: MAX_MB,
-    });
+    res.send(adminPages.form({
+      site: app.locals.site, id, event, errors, photos: id ? db.photos(id) : [], maxFiles: MAX_FILES, maxMb: MAX_MB,
+    }));
 
   function loadEvent(req, res, next) {
     req.event = /^\d+$/.test(req.params.id) ? db.byId(Number(req.params.id)) : undefined;
@@ -202,34 +258,49 @@ export function createApp(config, { mailer } = {}) {
           // Il modulo può essere stato letto solo in parte: conta soltanto l'errore del file.
           errors.length = 0;
           errors.push(uploadError.code === 'LIMIT_FILE_SIZE'
-            ? `Ogni immagine può pesare al massimo ${MAX_MB} MB.`
+            ? `Ogni file può pesare al massimo ${MAX_MB} MB.`
             : `Puoi caricare al massimo ${MAX_FILES} foto alla volta.`);
         }
         const fail = () => formPage(res.status(400), old?.id, { ...old, ...event }, errors);
         if (errors.length) return fail();
 
-        const cover = req.files?.cover ?? [];
-        let saved;
+        // Si salvano tutti i file oppure nessuno.
+        const saved = [];
+        let obsolete;
+        const store = async (method, uploads = []) => {
+          const done = [];
+          for (const u of uploads) {
+            const file = await media[method](u);
+            saved.push(file.name);
+            done.push(file);
+          }
+          return done;
+        };
         try {
-          saved = await images.saveAll([...cover, ...(req.files?.photos ?? [])]);
+          const [cover] = await store('saveImage', req.files?.cover);
+          const [program] = await store('savePdf', req.files?.program);
+          const photos = await store('saveImage', req.files?.photos);
+          const removeIds = [req.body.remove_photos ?? []].flat().map(Number);
+          const removed = old ? db.photos(old.id).filter((p) => removeIds.includes(p.id)) : [];
+          db.save(old?.id, {
+            ...event,
+            cover: cover?.name ?? old?.cover,
+            cover_width: cover?.width ?? old?.cover_width,
+            cover_height: cover?.height ?? old?.cover_height,
+            program: program?.name ?? (req.body.remove_program ? null : old?.program),
+          }, { addPhotos: photos.map((p) => p.name), removePhotoIds: removed.map((p) => p.id) });
+          obsolete = [
+            ...removed.map((p) => p.file),
+            cover && old?.cover,
+            (program || req.body.remove_program) && old?.program,
+          ];
         } catch (err) {
-          if (!(err instanceof ImageError)) throw err;
+          await media.remove(saved);
+          if (!(err instanceof MediaError)) throw err;
           errors.push(err.message);
           return fail();
         }
-        const newCover = cover.length ? saved[0] : null;
-        const removeIds = [req.body.remove_photos ?? []].flat().map(Number);
-        const removed = old ? db.photos(old.id).filter((p) => removeIds.includes(p.id)) : [];
-        try {
-          db.save(old?.id, { ...event, cover: newCover ?? old?.cover ?? null }, {
-            addPhotos: saved.slice(cover.length),
-            removePhotoIds: removed.map((p) => p.id),
-          });
-        } catch (err) {
-          await images.remove(saved);
-          throw err;
-        }
-        await images.remove([...removed.map((p) => p.file), newCover && old?.cover]);
+        await media.remove(obsolete);
         res.redirect(303, '/admin');
       } catch (err) {
         next(err);
@@ -244,7 +315,7 @@ export function createApp(config, { mailer } = {}) {
   admin.post('/convegni/:id/elimina', loadEvent, async (req, res) => {
     const files = db.photos(req.event.id).map((p) => p.file);
     db.remove(req.event.id);
-    await images.remove([req.event.cover, ...files]);
+    await media.remove([req.event.cover, req.event.program, ...files]);
     res.redirect(303, '/admin');
   });
 
@@ -265,5 +336,5 @@ export function createApp(config, { mailer } = {}) {
     });
   });
 
-  return { app, db, images };
+  return { app, db, media };
 }

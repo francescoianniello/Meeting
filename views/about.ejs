@@ -1,0 +1,28 @@
+<%- include('partials/head') %>
+<section class="container page-head about">
+  <h1>Dal 1996, ogni tipo di evento, su misura</h1>
+  <div class="prose">
+    <p>Uno staff di professionisti si occupa del congress planning, dello studio e della realizzazione della linea grafica, dell'assistenza amministrativa e finanziaria e della ricerca della sede più idonea, coordinando tutti gli elementi scientifici, tecnici, logistici e ricettivi.</p>
+  </div>
+</section>
+<section class="container block">
+  <h2>La nostra storia</h2>
+  <ol class="history">
+    <% history.forEach(([year, what]) => { %><li><span class="history-year"><%= year %></span><p><%= what %></p></li><% }) %>
+  </ol>
+</section>
+<section class="ecm">
+  <div class="container">
+    <h2>Provider ECM nazionale n. <%= site.provider %></h2>
+    <p>Il Ministero della Salute riconosce Meeting & Words come soggetto qualificato per l'Educazione Continua in Medicina. Possiamo realizzare attività formative idonee per l'ECM, stabilendo e attribuendo direttamente i crediti a tutti i professionisti sanitari.</p>
+  </div>
+</section>
+<section class="container block" id="servizi">
+  <h2>I nostri servizi</h2>
+  <%- include('partials/services') %>
+</section>
+<section class="container block">
+  <h2>Tra i nostri clienti</h2>
+  <p class="clients"><%= clients.join(', ') %></p>
+</section>
+<%- include('partials/foot') %>

@@ -1,8 +1,23 @@
 </main>
-<footer class="bottom">
-  <span><%= site.name %></span>
-  <% if (site.email) { %><a href="mailto:<%= site.email %>"><%= site.email %></a><% } %>
-  <a href="/admin">Area riservata</a>
+<footer class="foot">
+  <div class="container foot-grid">
+    <div class="foot-contact">
+      <a class="foot-big" href="mailto:<%= site.email %>"><%= site.email %></a>
+      <a class="foot-big" href="<%= site.phone.href %>"><%= site.phone.label %></a>
+    </div>
+    <% site.offices.forEach((o) => { %>
+    <address><strong><%= o.name %></strong><br><%= o.address %><br><%= o.city %></address>
+    <% }) %>
+    <ul class="foot-links">
+      <li><a href="<%= site.whatsapp %>">WhatsApp</a></li>
+      <li><a href="<%= site.facebook %>">Facebook</a></li>
+      <li><a href="<%= site.instagram %>">Instagram</a></li>
+      <li><a href="<%= site.fad %>">Piattaforma FAD</a></li>
+      <li><a href="<%= site.privacy %>">Privacy</a></li>
+      <li><a href="/admin">Area riservata</a></li>
+    </ul>
+    <p class="foot-legal"><%= site.name %>, partita IVA <%= site.vat %></p>
+  </div>
 </footer>
 </body>
 </html>
